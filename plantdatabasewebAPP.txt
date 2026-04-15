@@ -1,0 +1,228 @@
+library(shiny)
+library(DBI)
+library(RMySQL)
+library(shinythemes)
+
+# Define database connection parameters
+db_host <- "localhost"
+db_port <- 3306
+db_user <- "root"
+db_password <- "root"
+db_name <- "plant_database"
+
+# Define UI for application
+ui <- fluidPage(
+  
+  # Application title
+  titlePanel("Superhero Plant Database"),
+  
+  # Theme settings
+  theme = shinythemes::shinytheme("superhero"),
+  
+  # Sidebar layout
+  sidebarLayout(
+    
+    # Sidebar panel for inputs
+    sidebarPanel(
+      
+      # Search bar for plant name
+      textInput("search", "Search Plant Name:", ""),
+      
+      # Input for selecting plant type
+      selectInput("plant_type", "Select Plant Type:",
+                  choices = c("Medicinal Plants", "Ornamental Plants", "Fruiting Plants", "Furnishing Plants")),
+      
+      # Action button to submit selection
+      actionButton("submit", "Submit")
+      
+    ),
+    
+    # Main panel for displaying outputs
+    mainPanel(
+      
+      # Output: Table with plant information
+      htmlOutput("plant_table")
+      
+    )
+  )
+)
+
+# Define server logic
+server <- function(input, output) {
+  
+  # Function to render plant table based on selection
+  output$plant_table <- renderUI({
+    # Establish connection to MySQL database
+    con <- dbConnect(RMySQL::MySQL(),
+                     host = db_host,
+                     port = db_port,
+                     user = db_user,
+                     password = db_password,
+                     dbname = db_name)
+    
+    # Determine table name based on plant type selection
+    table_name <- switch(input$plant_type,
+                         "Medicinal Plants" = "medicinal_plants",
+                         "Ornamental Plants" = "ornamental_plants",
+                         "Fruiting Plants" = "fruiting_plants",
+                         "Furnishing Plants" = "furnishing_plants")
+    
+    # Retrieve data from the selected table
+    query <- paste0("SELECT * FROM ", table_name)
+    plant_data <- dbGetQuery(con, query)
+    
+    # Filter plant data based on search input
+    if (input$search != "") {
+      plant_data <- plant_data[grep(input$search, plant_data$scientific_name, ignore.case = TRUE), ]
+    }
+    
+    # Close the connection
+    dbDisconnect(con)
+    
+    # Create a HTML table with dynamic columns
+    html_table <- "<table class='table table-striped'>"
+    html_table <- paste0(html_table, "<thead><tr>")
+    
+    # Add column headers
+    for (col_name in colnames(plant_data)) {
+      html_table <- paste0(html_table, "<th>", col_name, "</th>")
+    }
+    html_table <- paste0(html_table, "</tr></thead><tbody>")
+    
+    # Add table rows
+    for (i in 1:nrow(plant_data)) {
+      html_table <- paste0(html_table, "<tr>")
+      for (col_name in colnames(plant_data)) {
+        if (grepl("^image", col_name, ignore.case = TRUE)) {
+          # Render image if column is for image URLs
+          html_table <- paste0(html_table, "<td><img src='", plant_data[i, col_name], "' height='100'></td>")
+        } else {
+          html_table <- paste0(html_table, "<td>", plant_data[i, col_name], "</td>")
+        }
+      }
+      html_table <- paste0(html_table, "</tr>")
+    }
+    html_table <- paste0(html_table, "</tbody></table>")
+    
+    # Return HTML table
+    HTML(html_table)
+  })
+}
+
+# Run the application
+shinyApp(ui = ui, server = server)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SQL CODE
+
+CREATE DATABASE plant_database;
+
+USE plant_database;
+
+CREATE TABLE medicinal_plants (
+id INT AUTO_INCREMENT PRIMARY KEY,
+local_name VARCHAR(70) NOT NULL,
+scientific_name VARCHAR(100) NOT NULL,
+native VARCHAR(200),
+flowering_season VARCHAR(65),
+benefit TEXT,
+image_data VARCHAR(500)
+);
+
+INSERT INTO medicinal_plants VALUES ( 01, "ashoka", "polialthia longifolia", "india", "all year round", ('antioxidant anticancerous antimicrobial antinflammation'), ('https://assets-news.housing.com/news/wp-content/uploads/2022/10/10013323/monoon-longifolium-FEATURE-compressed.jpg'));  
+INSERT INTO medicinal_plants VALUES ( 02, "ginkgo", "Ginkgo biloba", "China", "Spring",  ("Known for its medicinal properties and ornamental beauty. Improves memory and cognitive function"), ("https://cdn.britannica.com/18/187118-050-848A8F58/leaves-ginkgo-tree.jpg"));
+INSERT INTO medicinal_plants VALUES ( 03, 'neem', 'Azadirachta indica', 'India', 'Spring to Summer', ('Known for its medicinal properties and pest repellent qualities. Used in traditional medicine and agriculture. Leaves, bark, and oil have various applications.'), ("https://greenverz.com/wp-content/uploads/2022/08/Neem-3-2.png"));
+INSERT INTO medicinal_plants VALUES (04, 'Sadabahar', 'Vinca rosea or Catharanthus roseus', 'Madagascar', 'Year-round in warm climates', ('Sadabahar is known for its medicinal properties. It contains alkaloids vincristine and vinblastine, which are used in chemotherapy to treat various cancers, including leukemia and Hodgkin\'s lymphoma. In addition to its anticancer properties, Sadabahar is used in traditional medicine for its antidiabetic, antimicrobial, and anti-inflammatory effects. It\'s also valued as an ornamental plant for its colorful flowers.'), ("https://feeds.abplive.com/onecms/images/uploaded-images/2023/03/25/47d2fe3ee640c1ca04b88a82a9bc0ec81679717832235635_original.jpg?impolicy=abp_cdn&imwidth=1200"));
+INSERT INTO medicinal_plants VALUES (05, 'Bhilawan', 'Alchornea cordifolia', 'Africa', 'Year-round', ('Alchornea is known for its medicinal properties. It is used in traditional medicine for treating various ailments such as malaria, dysentery, and skin infections. It has anti-inflammatory, antimicrobial, and antimalarial properties. It is also used for its ornamental value in landscaping and gardens.'), ("https://www.jiomart.com/images/product/original/rvtnbvdrjz/plantzoin-marking-nut-bhilawan-semecarpus-anacardium-balia-live-plant-product-images-orvtnbvdrjz-p600005021-0-202303301814.jpg?im=Resize=(420,420)"));
+INSERT INTO medicinal_plants VALUES (06, 'Bamboo', 'bamboo', 'various', 'Varies by species', ('Bamboo is a versatile plant with various uses. It is used in traditional medicine in many cultures for its medicinal properties. Additionally, bamboo is an important ecological resource. It is known for its fast growth, making it valuable for erosion control, soil stabilization, and habitat restoration. Bamboo forests also provide habitat for a wide range of plant and animal species, contributing to biodiversity conservation.'), 'https://nurserynisarga.in/wp-content/uploads/2023/04/gg.webp');
+INSERT INTO medicinal_plants VALUES (07, 'Poison Bulb, Giant Crinum Lily', 'Crinum asiaticum', 'Tropical and subtropical regions of Asia', 'Summer', 'Used in traditional medicine for treating skin diseases and as an anti-inflammatory agent', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Crinum_asiaticum_%281%29.jpg/220px-Crinum_asiaticum_%281%29.jpg');
+INSERT INTO medicinal_plants VALUES (08, 'Grand Devil\'s-Claws, Lettuce Tree', 'Pisonia grandis', 'Tropical and subtropical regions, primarily on coral islands in the Indian and Pacific Oceans', 'Year-round', 'Provides habitat for seabirds, traditional uses in medicine for various ailments', 'https://upload.wikimedia.org/wikipedia/commons/f/f8/Starr_990611-0869_Pisonia_grandis.jpg');
+INSERT INTO medicinal_plants VALUES (09, 'Crepe Ginger', 'Costus speciosus', 'Southeast Asia, Indian Subcontinent', 'Summer to late autumn', 'Used in traditional medicine for its anti-inflammatory, anti-fungal, and anti-diabetic properties', 'https://mybageecha.com/cdn/shop/products/Costusspeciosus-2_1024x.jpg?v=1600792140');
+INSERT INTO medicinal_plants VALUES (10, 'Indian Shot', 'Canna paniculata', 'Tropical America', 'Summer to early autumn', 'Ornamental plant, rhizomes used in traditional medicine', 'https://rukminim2.flixcart.com/image/850/1000/kkwwu4w0/plant-sapling/b/i/j/live-orange-canna-lily-flower-plant-1-daivish-original-imagy5z9eyhqa93g.jpeg?q=20&crop=false');
+INSERT INTO medicinal_plants VALUES (11, 'Gold Shower, Thryallis', 'Galphimia gracilis', 'Mexico, Central America', 'Spring to fall', 'Ornamental plant, used in traditional medicine for its anti-inflammatory properties', 'https://greenparadiselive.com/cdn/shop/products/galphimia-gracilis_1200x1200.jpg?v=1617184386');
+INSERT INTO medicinal_plants VALUES (12, 'Coral Plant, Firecracker Plant', 'Russelia equisetiformis', 'Mexico, Central America', 'Year-round', 'Ornamental plant, attracts hummingbirds and butterflies', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Alcasar_russelia.JPG/1200px-Alcasar_russelia.JPG');
+INSERT INTO medicinal_plants VALUES (13, 'Oleander, Nerium', 'Nerium oleander', 'Mediterranean region', 'Spring to autumn', 'Ornamental plant, used in traditional medicine despite its toxicity', 'https://mybageecha.com/cdn/shop/products/Dwarf_Pink_Oleander.jpg?v=1571438651');
+
+
+CREATE TABLE ornamental_plants (
+id INT AUTO_INCREMENT PRIMARY KEY,
+scientific_name VARCHAR(255) NOT NULL,
+native VARCHAR(100),
+local_name VARCHAR(255),
+flowering_season VARCHAR(100),
+crucial_hormone VARCHAR(100),
+benefit TEXT,
+image_url VARCHAR(255) -- URL to an image of the plant
+);
+
+INSERT INTO ornamental_plants VALUES (101, 'Alternanthera', 'South America', 'Joseph\'s coat', 'Year-round', 'Auxin', 'Valued for its colorful foliage, which adds visual interest to gardens and landscapes. Used as an ornamental plant in borders, beds, and containers.', 'https://5.imimg.com/data5/SELLER/Default/2023/8/335932939/JZ/PH/HH/194128520/alternanthera-flower-plant.jpg');
+INSERT INTO ornamental_plants VALUES (102, 'Erythrina', 'Tropical and subtropical regions worldwide', 'Coral tree', 'Spring to Summer', 'Gibberellin', 'Valued for its vibrant red flowers and ornamental appearance. Some species have medicinal properties and are used in traditional medicine. Provides nectar for pollinators.', 'https://www.ouriquesfarm.com/wp-content/uploads/2023/03/erythrina-variegata-20344481.jpg');
+INSERT INTO ornamental_plants VALUES (103, 'Ixora', 'Tropical and subtropical regions of Asia, Africa, and Oceania', 'Ixora', 'Year-round', 'Cytokinin', 'Ixora is valued for its colorful and fragrant flowers, which attract pollinators like butterflies and hummingbirds. It is commonly used in landscaping and as a hedge plant. Some species have medicinal properties.', 'https://hugaplant.com/cdn/shop/products/MAIN_6233afea-f8e7-4613-be91-b64529553f6a_1200x.png?v=1675677882');
+INSERT INTO ornamental_plants VALUES (104, 'Ruellia simplex', 'Americas', 'Tropical Wild Petunia', 'Spring to Fall', 'Gibberellin', 'Tropical Wild Petunia is valued for its vibrant purple flowers and low maintenance. It attracts pollinators like bees and butterflies to the garden. Some species are used in traditional medicine for their medicinal properties.', 'https://m.media-amazon.com/images/I/715SHxsMfaL._AC_UF1000,1000_QL80_.jpg');
+INSERT INTO ornamental_plants VALUES (105, 'Bougainvillea', 'South America', 'Bougainvillea', 'Spring to Fall', 'Cytokinin', 'Bougainvillea is valued for its vibrant colored bracts and ornamental appearance. It is drought-tolerant and thrives in warm climates. Used as a decorative plant in gardens, landscapes, and containers.', 'https://m.media-amazon.com/images/I/61MWPdXJXpL._AC_UF1000,1000_QL80_.jpg');
+INSERT INTO ornamental_plants VALUES (106, 'Euphorbia milii', 'Madagascar', 'Crown of thorns', 'Year-round', 'Abscisic Acid', 'Euphorbia milii is valued for its colorful flowers and low maintenance. It is drought-tolerant and suitable for xeriscaping. Some varieties are used in traditional medicine. Caution: The sap can cause skin irritation.', 'https://i.etsystatic.com/24066289/r/il/88e5cc/4059578267/il_1080xN.4059578267_jfpm.jpg');
+INSERT INTO ornamental_plants VALUES (107, 'Muehlenbeckia spp.', 'New Zealand, Australia, South America', 'Muehlenbeckia', 'Spring to summer', 'Auxin', 'Ornamental, used for ground cover and erosion control', 'https://i.pinimg.com/originals/b5/5f/70/b55f70810bd83a9e35c3653e1e799484.jpg');
+INSERT INTO ornamental_plants VALUES (108, 'Licuala orbicularis', 'Borneo', 'Licuala orbicularis', 'Year-round', 'Gibberellin', 'Ornamental, used as an indoor plant or in tropical landscaping', 'https://i.pinimg.com/736x/0c/7f/09/0c7f09656897bc4602c0081df21df1a3.jpg');
+INSERT INTO ornamental_plants VALUES (109, 'Pennisetum setaceum', 'Africa, Middle East', 'Fountain Grass', 'Summer to autumn', 'Cytokinin', 'Ornamental, used for landscaping, erosion control, and as a wildlife habitat', 'https://i.etsystatic.com/27743352/r/il/80d455/3570338037/il_fullxfull.3570338037_dzl5.jpg');
+
+
+CREATE TABLE fruiting_plants (
+id INT AUTO_INCREMENT PRIMARY KEY,
+scientific_name VARCHAR(30) NOT NULL,
+common_name VARCHAR(20),
+native_to VARCHAR(30),
+fruit_type VARCHAR(100),
+flowering_season VARCHAR(100),
+fruit_benefit TEXT,
+crucial_hormone VARCHAR(30),
+image_url VARCHAR(255)
+);
+
+INSERT INTO fruiting_plants VALUES (201, 'Psidium guajava', 'Guava', 'Central America', 'Berry', 'Spring to Fall', 'Guava is rich in Vitamin C, dietary fiber, and antioxidants. It helps boost immunity, aids digestion, and promotes healthy skin.', 'Ethylene', 'https://levypreserve.org/wp-content/uploads/2022/12/psidium-guajava-immature-fruits.jpg');
+INSERT INTO fruiting_plants VALUES (202, 'Ficus carica', 'Fig', 'Middle East and Western Asia', 'Syconium', 'Summer to Fall', 'Figs are rich in fiber, vitamins, and minerals. They promote digestive health, lower blood pressure, and may help control blood sugar levels.', 'Auxin', 'https://m.media-amazon.com/images/I/71goiNaFpmL._AC_UF1000,1000_QL80_.jpg');
+INSERT INTO fruiting_plants VALUES (203, 'Fragaria × ananassa', 'Strawberry', 'Europe and North America', 'Aggregate fruit', 'Spring to Summer', 'Strawberries are high in Vitamin C, fiber, and antioxidants. They promote heart health, aid weight management, and support skin health.', 'Auxin', 'https://plantwiseplusknowledgebank.org/cms/10.1079/pwkb.species.24406/asset/10356bd8-a17a-470f-9734-0a3357c09581/assets/graphic/24406_16.jpg');
+INSERT INTO fruiting_plants VALUES (204, 'Mangifera indica', 'Mango', 'South Asia', 'Drupe', 'Spring to Summer', 'Mangoes are rich in Vitamin C, Vitamin A, and antioxidants. They support immune function, promote eye health, and aid digestion.', 'Ethylene', 'https://kadiyamnursery.com/cdn/shop/products/alphonso-mango-plant-ratnagiri-grafted-1-healthy-live-plant-kadiyam-nursery-3_1050x700.jpg?v=1662731278');
+INSERT INTO fruiting_plants VALUES (205, 'Musa spp.', 'Banana', 'Southeast Asia', 'Berry', 'Year-round', 'Bananas are a good source of potassium, vitamins, and minerals. They support heart health, aid digestion, and provide energy.', 'Ethylene', 'https://upload.wikimedia.org/wikipedia/commons/b/bb/Starr_050826-4195_Musa_sp..jpg');
+INSERT INTO fruiting_plants VALUES (206, 'Malus domestica', 'Apple', 'Central Asia', 'Pome', 'Spring', 'Apples are rich in dietary fiber, vitamins, and antioxidants. They promote heart health, aid digestion, and may help lower the risk of chronic diseases.', 'Ethylene', 'https://5.imimg.com/data5/SELLER/Default/2021/6/KK/UB/EK/35903103/apple-plant.jpg');
+INSERT INTO fruiting_plants VALUES (207, 'Pandanus odoratissimus', 'Screw Pine, Kewda', 'Southeast Asia, South Asia', 'Multiple syncarp', 'Year-round', 'Used in perfumery, traditional medicine for its aromatic properties', 'Ethylene', 'https://toptropicals.com/pics/garden/04/2500/2093.jpg');
+INSERT INTO fruiting_plants VALUES (208, 'Helianthus annuus', 'Sunflower', 'North America', 'Achene', 'Summer to early autumn', 'Source of edible oil, seeds are rich in nutrients', 'Gibberellin', 'https://images.squarespace-cdn.com/content/v1/58ad07c0a5790afd02e780fa/1602282795664-U6MB40INBWZ16O7UAIHX/image-asset.jpeg');
+
+
+CREATE TABLE furnishing_plants (
+id INT AUTO_INCREMENT PRIMARY KEY,
+scientific_name VARCHAR(50) NOT NULL,
+common_name VARCHAR(50),
+native_to VARCHAR(100),
+hormone VARCHAR(20),
+wood_type VARCHAR(100),
+image_url VARCHAR(200)
+);
+
+
+INSERT INTO furnishing_plants VALUES (301, 'Dracaena fragrans', 'Corn plant', 'Tropical Africa', 'Ethylene', 'Softwood', 'https://housing.com/news/wp-content/uploads/2022/10/corn-plant4.png');
+INSERT INTO furnishing_plants VALUES (302, 'Ficus elastica', 'Rubber plant', 'Southeast Asia', 'Ethylene', 'Hardwood', 'https://balconygardenweb.b-cdn.net/wp-content/uploads/2021/03/1.-Ficus-Elastica-Robusta.jpg');
+INSERT INTO furnishing_plants VALUES (303,'Sansevieria trifasciata', 'Snake plant', 'West Africa', 'Cytokinin', 'Softwood', 'https://image.made-in-china.com/202f0j00jtHqOvRrZKbL/Live-Plant-Golden-Hahnii-Sansevieria-Trifasciata.webp');
+INSERT INTO furnishing_plants VALUES (304, 'Rhapis excelsa', 'Lady palm', 'Southeast Asia', 'Auxin', 'Hardwood', 'https://housing.com/news/wp-content/uploads/2022/10/2-42.jpg');
+INSERT INTO furnishing_plants VALUES (305, 'Pachira aquatica', 'Money tree', 'Central and South America', 'Gibberellin', 'Softwood', 'https://upload.wikimedia.org/wikipedia/commons/3/3a/Pachira_aquatica_%28inflorescense%29.jpg');
+INSERT INTO furnishing_plants VALUES (306, 'Schefflera arboricola', 'Umbrella tree', 'Taiwan', 'Ethylene', 'Hardwood', 'https://upload.wikimedia.org/wikipedia/commons/8/82/Schefflera_arboricola%2C_vrugte%2C_a%2C_Pretoria.jpg');
+INSERT INTO furnishing_plants VALUES (307, 'Monstera deliciosa', 'Swiss Cheese Plant', 'Tropical forests of southern Mexico, south to Panama', 'Auxin', 'Softwood', 'https://nurtureplant.in/wp-content/uploads/2019/09/71LajAF9tbL._SL1024_.jpg');
+INSERT INTO furnishing_plants VALUES (308, 'Cordyline fruticosa', 'Ti plant, Good Luck Plant', 'Southeast Asia, Papua New Guinea, Australia', 'Auxin', 'Hardwood', 'https://dukaan.b-cdn.net/700x700/webp/projecteagle/images/feb63f1d-1125-4c4f-b238-cf0b4bc6e853.jpg');
+
+
